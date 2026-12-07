@@ -1,5 +1,6 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
+#include <cmath>
 
 using namespace geode::prelude;
 
@@ -7,11 +8,9 @@ class $modify(AutoGlowEditorUI, EditorUI) {
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
 
-        // Создаём иконку для кнопки
         auto btnSprite = CCSprite::createWithSpriteFrameName("GJ_starsIcon_001.png");
         btnSprite->setScale(0.8f);
 
-        // Создаём саму кнопку и привязываем нажатие
         auto myButton = CCMenuItemSpriteExtra::create(
             btnSprite,
             this,
@@ -19,7 +18,6 @@ class $modify(AutoGlowEditorUI, EditorUI) {
         );
         myButton->setID("auto-glow-button"_spr);
 
-        // Добавляем кнопку в верхнюю панель редактора
         if (auto menu = this->getChildByID("editor-buttons-menu")) {
             menu->addChild(myButton);
             menu->updateLayout();
@@ -35,37 +33,51 @@ class $modify(AutoGlowEditorUI, EditorUI) {
             return;
         }
 
-        // Смещения и углы поворота для 4 сторон блока (верх, низ, лево, право)
+        // Проверяем, занята ли соседняя клетка (стандартный шаг сетки в ГД = 30.0)
+        auto hasNeighbor = [&](CCPoint pos, float checkDx, float checkDy) -> bool {
+            CCPoint target = { pos.x + checkDx, pos.y + checkDy };
+            for (auto other : CCArrayExt<GameObject*>(selected)) {
+                auto otherPos = other->getPosition();
+                if (std::abs(otherPos.x - target.x) < 5.f && std::abs(otherPos.y - target.y) < 5.f) {
+                    return true;
+                }
+            }
+            return false;
+        };
+
         struct GlowSide {
-            float dx;
-            float dy;
+            float checkDx; // Куда смотрим соседа (30 ед.)
+            float checkDy;
+            float glowDx;  // Куда ставим глоу (15 ед.)
+            float glowDy;
             float rot;
         };
+
         GlowSide sides[4] = {
-            { 0.f,  15.f,   0.f }, // Сверху
-            { 0.f, -15.f, 180.f }, // Снизу
-            {-15.f,  0.f, -90.f }, // Слева
-            { 15.f,  0.f,  90.f }  // Справа
+            {   0.f,  30.f,   0.f,  15.f,   0.f }, // Сверху
+            {   0.f, -30.f,   0.f, -15.f, 180.f }, // Снизу
+            { -30.f,   0.f, -15.f,   0.f, -90.f }, // Слева
+            {  30.f,   0.f,  15.f,   0.f,  90.f }  // Справа
         };
 
         auto createdGlows = CCArray::create();
 
-        // Проходим по каждому выделенному объекту
         for (auto obj : CCArrayExt<GameObject*>(selected)) {
             auto pos = obj->getPosition();
 
             for (auto& side : sides) {
-                // Спавним стандартный объект свечения (ID 503) со смещением
-                auto glow = this->createObject(503, { pos.x + side.dx, pos.y + side.dy });
-                if (glow) {
-                    glow->setRotation(side.rot);
-                    glow->m_zOrder = obj->m_zOrder - 1; // Ставим слой свечения под блок
-                    createdGlows->addObject(glow);
+                // Ставим свечение ТОЛЬКО если с этой стороны нет другого выделенного блока
+                if (!hasNeighbor(pos, side.checkDx, side.checkDy)) {
+                    auto glow = this->createObject(503, { pos.x + side.glowDx, pos.y + side.glowDy });
+                    if (glow) {
+                        glow->setRotation(side.rot);
+                        glow->m_zOrder = obj->m_zOrder - 1;
+                        createdGlows->addObject(glow);
+                    }
                 }
             }
         }
 
-        // Выделяем созданное свечение и обновляем редактор
         if (createdGlows->count() > 0) {
             this->selectObjects(createdGlows, true);
             this->updateButtons();
