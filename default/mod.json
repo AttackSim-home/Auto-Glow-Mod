@@ -8,7 +8,7 @@
 	},
 	"id": "attacksim.auto-glow",
 	"name": "Auto-Glow",
-	"version": "v1.0.0",
+	"version": "v1.1.0",
 	"developer": "AttackSim",
 	"description": "Автоматически добавляет свечение вокруг выделенных блоков в редакторе"
 }
