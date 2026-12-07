@@ -1,3 +1,3 @@
 # {{ name }}
 
-Edit about.md to change this
+auto glow and layout creator mod! hehe!
